@@ -9,6 +9,7 @@ dependencies = [
     "mlflow>=2.19.0",
     "numpy>=2.4.2",
     "pandas>=2.3.3,<3.0.0",
+    "pyqt5>=5.15.11",
     "pytest>=9.0.2",
     "torch>=2.10.0",
 ]
