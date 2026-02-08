@@ -10,7 +10,7 @@ import model_tarka.metric_helpers.regression_metrics as regm
 class SineRegressionMetrics(RegressionMetricsDefinition):
     """Regression metrics with sine-specific sampling (includes x values)."""
 
-    def __init__(self, sample_fields: List[str] = None):
+    def __init__(self, sample_fields: List[str] = []):
         # Default: sample y_true, y_pred, AND x for sine visualization
         if sample_fields is None:
             sample_fields = ['x', 'y_true', 'y_pred']

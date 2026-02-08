@@ -33,12 +33,12 @@ def compute_max_error(y_true: np.ndarray, y_pred: np.ndarray) -> float:
 class RegressionMetricsDefinition(MetricsDefinition):
     """Standard regression metrics (MAE, MSE, RMSE, max error)."""
 
-    def __init__(self, sample_fields: List[str] = None):
+    def __init__(self, sample_fields: List[str] = []):
         """
         Args:
             sample_fields: Fields to sample for visualization (e.g., ['y_true', 'y_pred'])
         """
-        self.sample_fields = sample_fields or []
+        self.sample_fields = sample_fields
 
     def get_streaming_metrics(self) -> List[StreamingMetricSpec]:
         return [

@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Foundation for Biological Data Science <asif@biologicaldatascience.org>
 # SPDX-License-Identifier: MIT
-from typing import List, Tuple, Dict
+from typing import Dict
 import numpy as np
 from .metric_specs import MetricsDefinition
 
@@ -36,7 +36,7 @@ class MetricsAccumulator:
         self._sampled_data = {field: [] for field in metrics_def.get_sampled_fields()}
 
     def add_batch(self, y_true: np.ndarray, y_pred: np.ndarray, loss: float,
-                  batch_data: Dict[str, np.ndarray] = None) -> None:
+                  batch_data: Dict[str, np.ndarray] = {}) -> None:
         """Process a batch: compute streaming metrics and apply sampling.
 
         Args:
@@ -66,8 +66,6 @@ class MetricsAccumulator:
         # Apply sampling if fields are defined
         if self.metrics_def.get_sampled_fields() and self.sample_size > 0:
             # Prepare batch data for sampling
-            if batch_data is None:
-                batch_data = {}
             batch_data['y_true'] = y_true
             batch_data['y_pred'] = y_pred
 
@@ -131,7 +129,7 @@ class TrainingMetricsTracker:
         self.accumulator = MetricsAccumulator(metrics_def, sample_size)
 
     def add_batch(self, y_true: np.ndarray, y_pred: np.ndarray, loss: float,
-                  batch_data: Dict[str, np.ndarray] = None) -> None:
+                  batch_data: Dict[str, np.ndarray] = {}) -> None:
         self.accumulator.add_batch(y_true, y_pred, loss, batch_data)
 
     def get_epoch_summary(self) -> Dict[str, float]:
@@ -148,7 +146,7 @@ class TestingMetricsTracker:
         self.accumulator = MetricsAccumulator(metrics_def, sample_size)
 
     def add_batch(self, y_true: np.ndarray, y_pred: np.ndarray, loss: float,
-                  batch_data: Dict[str, np.ndarray] = None) -> None:
+                  batch_data: Dict[str, np.ndarray] = {}) -> None:
         self.accumulator.add_batch(y_true, y_pred, loss, batch_data)
 
     def get_test_summary(self) -> Dict[str, float]:
