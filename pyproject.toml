@@ -1,0 +1,17 @@
+[project]
+name = "model-tarka"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "ipython>=9.10.0",
+    "mlflow>=2.19.0",
+    "numpy>=2.4.2",
+    "pandas>=2.3.3,<3.0.0",
+    "pytest>=9.0.2",
+    "torch>=2.10.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
