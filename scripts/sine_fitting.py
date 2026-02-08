@@ -73,7 +73,8 @@ for epoch in range(n_epochs):
         loss = loss_fn(out, y)
 
         # Track metrics (note: now passes x values)
-        train_tracker.add_batch(x, y, out, loss.item())
+        train_tracker.add_batch(x.numpy(), y.numpy(), 
+                                out.detach().numpy(), loss.item())
 
         # Backprop
         optimizer.zero_grad()
@@ -91,17 +92,15 @@ for epoch in range(n_epochs):
 #
 print("testing")
 
-test_tracker = sine_metrics.SineTestingMetricsTracker()
+test_tracker = sine_metrics.SineTestingMetricsTracker(sample_size=2)
 
 for x, y in test_data:
     out = model(x)
     loss = loss_fn(out, y)
-    test_tracker.add_batch(x.numpy(), out, y.numpy(), loss.item())
+    test_tracker.add_batch(x.numpy(), out.detach().numpy(), y.numpy(), loss.item())
 
 # Compute metrics
 test_metrics = test_tracker.get_test_summary()
-print(f"Test MAE: {test_metrics['mae']:.6f}")
-print(f"Test RMSE: {test_metrics['rmse']:.6f}")
 
 if use_mlflow:
     for metric_name, metric_value in test_metrics.items():
