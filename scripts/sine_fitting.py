@@ -5,11 +5,20 @@ from pathlib import Path
 import model_tarka.applications.sine_metrics as sine_metrics
 import model_tarka.applications.sine_visualization as sine_viz
 import model_tarka.applications.sine_model as smod
+from model_tarka.workflow import ExperimentContext, RuntimeMode, checkpoint_model, load_model_from_checkpoint
+from model_tarka.applications.sine_config import SineModelConfig
 
 # Parse command-line arguments FIRST (before matplotlib imports)
 parser = argparse.ArgumentParser(description='Train a sine wave fitting model')
 parser.add_argument('--no-mlflow', action='store_true',
                     help='Disable MLFlow logging')
+parser.add_argument('--train-only', action='store_true',
+                    help='Train only, save checkpoint and exit')
+parser.add_argument('--test-only', action='store_true',
+                    help='Test from checkpoint only (requires --run-id)')
+parser.add_argument('--run-id', type=str,
+                    help='MLflow run ID for test-only mode')
+
 # Handle both command-line and IPython %run scenarios
 if hasattr(sys, 'ps1') or 'IPython' in sys.modules:
     # Running in IPython - use default args if not provided
@@ -17,131 +26,121 @@ if hasattr(sys, 'ps1') or 'IPython' in sys.modules:
 else:
     args = parser.parse_args()
 
-use_mlflow = not args.no_mlflow
+# Validate runtime mode
+try:
+    mode = RuntimeMode.from_args(args.train_only, args.test_only)
+except ValueError as e:
+    parser.error(str(e))
 
-# Set matplotlib backend BEFORE importing pyplot
-import matplotlib
-if use_mlflow:
-    matplotlib.use('Agg')  # Non-interactive backend - no Qt/Tk windows
+if mode == RuntimeMode.TEST_ONLY and not args.run_id:
+    parser.error("--test-only requires --run-id")
+
+# Initialize experiment context (handles MLflow setup and matplotlib backend)
+use_mlflow = not args.no_mlflow
+context = ExperimentContext("sine_fitting", enable_mlflow=use_mlflow)
+
+# Import matplotlib AFTER context initialization (backend configured)
 import matplotlib.pyplot as plt
 
-# Configure MLFlow to use local file-based tracking
-import mlflow
-import mlflow.pytorch as mpy
+# Load configuration
+config = SineModelConfig()
 
-if use_mlflow:
-    # End any existing run (useful for IPython re-runs)
-    if mlflow.active_run():
-        mlflow.end_run()
+# Training block
+if mode in (RuntimeMode.FULL, RuntimeMode.TRAIN_ONLY):
+    print("training")
 
-    mlflow.set_tracking_uri("file:./mlruns")
-    mlflow.set_experiment("sine_fitting")
+    # Start MLflow run and log config
+    context.start_run()
+    config.log_to_context(context)
 
-# Define hyperparameters
-hidden_n = 20
-learning_rate = 0.001
-batch_size = 32
-n_epochs = 2000
-n_train_samples = 500
-n_test_samples = 200
+    # Build model and data
+    model = smod.sinmodel(config.hidden_units)
+    train_data = smod.sindata(config.n_train_samples)
+    loss_fn = smod.sinLoss()
 
-# Start MLFlow run
-if use_mlflow:
-    mlflow.start_run()
+    optimizer = torch.optim.Adam(model.parameters(), lr=config.learning_rate)
+    batches = torch.utils.data.DataLoader(train_data, batch_size=config.batch_size, shuffle=True)
 
-    # Log hyperparameters
-    mlflow.log_param("hidden_units", hidden_n)
-    mlflow.log_param("learning_rate", learning_rate)
-    mlflow.log_param("batch_size", batch_size)
-    mlflow.log_param("epochs", n_epochs)
-    mlflow.log_param("train_samples", n_train_samples)
-    mlflow.log_param("test_samples", n_test_samples)
+    # Training loop
+    train_tracker = sine_metrics.SineTrainingMetricsTracker()
 
-# build a 2-layer MLP model
-model = smod.sinmodel(hidden_n)
-train_data = smod.sindata(n_train_samples)
-test_data = smod.sindata(n_test_samples)
-loss_fn = smod.sinLoss()
+    for epoch in range(config.n_epochs):
+        for x, y in batches:
+            # Forward pass
+            out = model(x)
+            loss = loss_fn(out, y)
 
-optimizer = torch.optim.Adam(model.parameters(), lr=learning_rate)
-batches = torch.utils.data.DataLoader(train_data, batch_size=batch_size, shuffle=True)
+            # Track metrics
+            train_tracker.add_batch(x.numpy(), y.numpy(),
+                                    out.detach().numpy(), loss.item())
 
-#
-print("training")
-train_tracker = sine_metrics.SineTrainingMetricsTracker()
+            # Backprop
+            optimizer.zero_grad()
+            loss.backward()
+            optimizer.step()
 
-for epoch in range(n_epochs):
-    for x, y in batches:
-        # Training code
-        out = model(x)
-        loss = loss_fn(out, y)
+        # Log epoch metrics
+        epoch_metrics = train_tracker.get_epoch_summary()
+        context.log_metric("train_loss", epoch_metrics['avg_loss'], step=epoch)
+        context.log_metric("train_mae", epoch_metrics['mae'], step=epoch)
 
-        # Track metrics (note: now passes x values)
-        train_tracker.add_batch(x.numpy(), y.numpy(), 
-                                out.detach().numpy(), loss.item())
+        train_tracker.reset_epoch()
 
-        # Backprop
-        optimizer.zero_grad()
-        loss.backward()
-        optimizer.step()
+    # Always checkpoint model after training
+    run_id = checkpoint_model(context, model)
+    print(f"\nTraining complete. Model checkpointed to run: {run_id}")
 
-    # Log epoch metrics
-    epoch_metrics = train_tracker.get_epoch_summary()
-    if use_mlflow:
-        mlflow.log_metric("train_loss", epoch_metrics['avg_loss'], step=epoch)
-        mlflow.log_metric("train_mae", epoch_metrics['mae'], step=epoch)
+    # Handle train-only mode: exit early
+    if mode == RuntimeMode.TRAIN_ONLY:
+        context.end_run()
+        print(f"To test this checkpoint, run: python {__file__} --test-only --run-id {run_id}")
+        sys.exit(0)
 
-    train_tracker.reset_epoch()
+# Testing block
+if mode in (RuntimeMode.FULL, RuntimeMode.TEST_ONLY):
+    print("testing")
 
-#
-print("testing")
+    # Load model if test-only mode
+    if mode == RuntimeMode.TEST_ONLY:
+        model = load_model_from_checkpoint(args.run_id)
+        test_data = smod.sindata(config.n_test_samples)
+        loss_fn = smod.sinLoss()
+        # Start a new run for testing
+        context.start_run(run_name=f"test_{args.run_id[:8]}")
+        config.log_to_context(context)
+    else:
+        # Full mode: use existing model and data
+        test_data = smod.sindata(config.n_test_samples)
 
-test_tracker = sine_metrics.SineTestingMetricsTracker(sample_size=2)
+    # Run test evaluation
+    test_tracker = sine_metrics.SineTestingMetricsTracker(sample_size=2)
 
-for x, y in test_data:
-    out = model(x)
-    loss = loss_fn(out, y)
-    test_tracker.add_batch(x.numpy(), out.detach().numpy(), y.numpy(), loss.item())
+    for x, y in test_data:
+        out = model(x) # pyright: ignore[reportPossiblyUnboundVariable]
+        loss = loss_fn(out, y) # pyright: ignore[reportPossiblyUnboundVariable]
+        test_tracker.add_batch(x.numpy(), out.detach().numpy(), y.numpy(), loss.item())
 
-# Compute metrics
-test_metrics = test_tracker.get_test_summary()
-
-if use_mlflow:
+    # Compute and log test metrics
+    test_metrics = test_tracker.get_test_summary()
     for metric_name, metric_value in test_metrics.items():
-        mlflow.log_metric(f"test_{metric_name}", metric_value)
+        context.log_metric(f"test_{metric_name}", metric_value)
 
-# Create visualization comparing predictions to ground truth
-viz_data = test_tracker.get_visualization_data()
-fig = sine_viz.create_sine_prediction_plot(viz_data, figsize=(5, 4))  # 50% reduction
+    # Create visualization
+    viz_data = test_tracker.get_visualization_data()
+    fig = sine_viz.create_sine_prediction_plot(viz_data, figsize=(5, 4))
 
-if use_mlflow:
-    fig_path = Path("test_predictions.png")
-    fig.savefig(fig_path.name, dpi=150, bbox_inches='tight')
-    plt.close(fig)  # Close immediately after saving to prevent display
-    mlflow.log_artifact(fig_path.name)
-    fig_path.unlink()
+    if use_mlflow:
+        fig_path = Path("test_predictions.png")
+        fig.savefig(fig_path.name, dpi=150, bbox_inches='tight')
+        plt.close(fig)
+        context.log_artifact(fig_path.name)
+        fig_path.unlink()
 
-    # Save model with descriptive name using run ID
-    run_id = mlflow.active_run().info.run_id
-    model_name = f"sine_model_{run_id[:8]}"
-
-    mpy.log_model(
-        pytorch_model=model,
-        name=model_name,  # New parameter name (artifact_path is deprecated)
-        pip_requirements=[]  # Suppress pip version warning
-        # Note: export_model=True removed due to PyTorch dynamic dim constraints
-        # Pickle format is acceptable for local experiments
-    ) # type: ignore
-
-    mlflow.end_run()
-    print("\nMLFlow run completed. View results with: mlflow ui")
-else:
-    # Only show if using interactive backend (in IPython, Agg may persist from previous run)
-    if matplotlib.get_backend().lower() != 'agg':
-        plt.show()
-    plt.close(fig)
-
-
-
-
-
+        context.end_run()
+        print("\nMLFlow run completed. View results with: mlflow ui")
+    else:
+        # Only show if using interactive backend
+        import matplotlib
+        if matplotlib.get_backend().lower() != 'agg':
+            plt.show()
+        plt.close(fig)
