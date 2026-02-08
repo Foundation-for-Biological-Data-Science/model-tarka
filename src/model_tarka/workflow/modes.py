@@ -1,3 +1,6 @@
+# SPDX-FileCopyrightText: 2026 Foundation for Biological Data Science <asif@biologicaldatascience.org>
+# SPDX-License-Identifier: MIT
+
 """
 Runtime modes and model checkpoint utilities.
 
@@ -8,7 +11,7 @@ checkpoint management.
 from enum import Enum
 from typing import Optional, Any
 import mlflow
-import mlflow.pytorch
+import mlflow.pytorch as mtch
 
 
 class RuntimeMode(Enum):
@@ -123,6 +126,6 @@ def load_model_from_checkpoint(
     model_uri = f"runs:/{run_id}/{checkpoint_name}"
 
     # Load PyTorch model
-    model = mlflow.pytorch.load_model(model_uri)
+    model = mtch.load_model(model_uri)
 
     return model

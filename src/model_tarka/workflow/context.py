@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Foundation for Biological Data Science <asif@biologicaldatascience.org>
+# SPDX-License-Identifier: MIT
 """
 ExperimentContext: Unified MLflow lifecycle and environment management.
 
@@ -8,7 +10,8 @@ methods are silent no-ops.
 
 import sys
 from typing import Optional, Dict, Any
-import mlflow
+import mlflow 
+import mlflow.pytorch as mtch
 import matplotlib
 
 
@@ -136,14 +139,11 @@ class ExperimentContext:
             import torch
             if isinstance(model, torch.nn.Module):
                 import mlflow.pytorch
-                mlflow.pytorch.log_model(
+                mtch.log_model(
                     pytorch_model=model,
                     name=name,
                     **kwargs
                 )
-            else:
-                # Generic model logging
-                mlflow.log_model(model, name, **kwargs)
 
     def get_run_id(self) -> Optional[str]:
         """
