@@ -22,6 +22,7 @@ Examples:
 """
 
 import argparse
+import torch
 
 from model_tarka.applications.mnist import setup_mnist_workflow
 from model_tarka.applications.mnist.config import MNISTModelConfig
@@ -53,6 +54,8 @@ def main():
                        help='Training batch size (default: 64)')
     parser.add_argument('--learning-rate', type=float, default=0.001,
                        help='Learning rate (default: 0.001)')
+    parser.add_argument('--device', type=str,
+                       help='Device to use (e.g., cpu, cuda, mps)')
 
     args = parser.parse_args()
 
@@ -65,6 +68,10 @@ def main():
         batch_size=args.batch_size,
         learning_rate=args.learning_rate
     )
+
+    # Override device if specified
+    if args.device:
+        config.device = torch.device(args.device)
 
     # Set up workflow runner
     runner = setup_mnist_workflow(config, enable_mlflow=not args.no_mlflow)

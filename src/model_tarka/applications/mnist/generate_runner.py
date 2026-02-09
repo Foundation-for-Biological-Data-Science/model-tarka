@@ -20,7 +20,8 @@ def create_model(config):
     Returns:
         MNISTModel instance
     """
-    return mnist_model.MNISTModel(config)
+    model = mnist_model.MNISTModel(config)
+    return model.to(config.device)
 
 
 def create_train_data(config):
@@ -83,7 +84,8 @@ def create_data_loader(dataset, config, shuffle=True):
     return torch.utils.data.DataLoader(
         dataset,
         batch_size=config.batch_size,
-        shuffle=shuffle
+        shuffle=shuffle,
+        pin_memory=(config.device.type == "cuda")
     )
 
 

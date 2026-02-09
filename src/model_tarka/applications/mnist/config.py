@@ -2,6 +2,8 @@
 
 from dataclasses import dataclass, field
 from typing import Dict, Any
+import torch
+from model_tarka.workflow.config import get_default_device
 
 
 @dataclass
@@ -21,6 +23,7 @@ class MNISTModelConfig:
     n_epochs: int = 10
     learning_rate: float = 0.001
     batch_size: int = 64
+    device: torch.device = field(default_factory=get_default_device)
 
     # Display names for MLflow logging
     _display_names: Dict[str, str] = field(default_factory=dict)
@@ -36,6 +39,7 @@ class MNISTModelConfig:
                 'n_epochs': 'Number of Epochs',
                 'learning_rate': 'Learning Rate',
                 'batch_size': 'Batch Size',
+                'device': 'Device',
             }
 
     def log_to_context(self, context):
@@ -64,4 +68,5 @@ class MNISTModelConfig:
             'n_epochs': self.n_epochs,
             'learning_rate': self.learning_rate,
             'batch_size': self.batch_size,
+            'device': str(self.device),
         }

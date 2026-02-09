@@ -34,6 +34,8 @@ if __name__ == "__main__":
                         help='Test from checkpoint only (requires --run-id)')
     parser.add_argument('--run-id', type=str,
                         help='MLflow run ID for test-only mode')
+    parser.add_argument('--device', type=str,
+                        help='Device to use (e.g., cpu, cuda, mps)')
 
     # Handle both command-line and IPython %run scenarios
     if hasattr(sys, 'ps1') or 'IPython' in sys.modules:
@@ -53,6 +55,9 @@ if __name__ == "__main__":
 
     # Create configuration and runner
     config = SineModelConfig()
+    if args.device:
+        import torch
+        config.device = torch.device(args.device)
     use_mlflow = not args.no_mlflow
 
     # Setup and run workflow
