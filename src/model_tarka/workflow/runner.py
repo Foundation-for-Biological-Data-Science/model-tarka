@@ -289,12 +289,16 @@ class SupervisedWorkflowRunner:
         train_tracker = self._create_train_tracker()  # type: ignore
 
         # Training loop
+        device = getattr(self.config, 'device', None)
         for epoch in range(self.config.n_epochs):
             for x, y in batches:
+                if device is not None:
+                    x = x.to(device)
+                    y = y.to(device)
                 out = model(x)
                 loss = loss_fn(out, y)
                 train_tracker.add_batch(
-                    x.numpy(), y.numpy(), out.detach().numpy(), loss.item()
+                    x.cpu().numpy(), y.cpu().numpy(), out.detach().cpu().numpy(), loss.item()
                 )
 
                 optimizer.zero_grad()
@@ -359,11 +363,15 @@ class SupervisedWorkflowRunner:
         test_batches = self._create_data_loader(test_data, self.config, shuffle=False)  # type: ignore
         test_tracker = self._create_test_tracker()  # type: ignore
 
+        device = getattr(self.config, 'device', None)
         for x, y in test_batches:
+            if device is not None:
+                x = x.to(device)
+                y = y.to(device)
             out = model(x) # pyright: ignore[reportOptionalCall]
             loss = loss_fn(out, y)
             test_tracker.add_batch(
-                x.numpy(), y.numpy(), out.detach().numpy(), loss.item()
+                x.cpu().numpy(), y.cpu().numpy(), out.detach().cpu().numpy(), loss.item()
             )
 
         test_metrics = test_tracker.get_test_summary()

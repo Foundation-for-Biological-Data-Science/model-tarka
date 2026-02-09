@@ -34,7 +34,8 @@ from . import visualization as sine_viz
 
 def create_model(config):
     """Create the model for training/testing."""
-    return smod.SineModel(config)
+    model = smod.SineModel(config)
+    return model.to(config.device)
 
 
 def create_train_data(config):
@@ -60,7 +61,10 @@ def create_optimizer(model, config):
 def create_data_loader(dataset, config, shuffle=True):
     """Create data loader for batching."""
     return torch.utils.data.DataLoader(
-        dataset, batch_size=config.batch_size, shuffle=shuffle
+        dataset,
+        batch_size=config.batch_size,
+        shuffle=shuffle,
+        pin_memory=(config.device.type == "cuda")
     )
 
 

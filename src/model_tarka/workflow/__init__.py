@@ -28,7 +28,12 @@ Example:
 
 from .context import ExperimentContext
 from .modes import RuntimeMode, checkpoint_model, load_model_from_checkpoint
-from .config import ExperimentConfig, log_dataclass_to_context
+from .config import (
+    ExperimentConfig,
+    log_dataclass_to_context,
+    get_default_device,
+    PREFERRED_GPU_BACKEND
+)
 from .runner import SupervisedWorkflowRunner
 
 __all__ = [
@@ -38,5 +43,7 @@ __all__ = [
     'load_model_from_checkpoint',
     'ExperimentConfig',
     'log_dataclass_to_context',
+    'get_default_device',
+    'PREFERRED_GPU_BACKEND',
     'SupervisedWorkflowRunner',
 ]

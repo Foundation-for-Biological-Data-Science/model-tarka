@@ -8,7 +8,8 @@ Centralizes hyperparameters with auto-logging support for ExperimentContext.
 
 from dataclasses import dataclass, field
 from typing import Dict, Any
-from model_tarka.workflow.config import log_dataclass_to_context
+import torch
+from model_tarka.workflow.config import log_dataclass_to_context, get_default_device
 
 
 @dataclass
@@ -29,6 +30,7 @@ class SineModelConfig:
         - n_epochs: Number of training epochs
         - learning_rate: Optimizer learning rate
         - batch_size: Training batch size
+        - device: PyTorch device for model and data
     """
 
     # Model architecture
@@ -43,6 +45,7 @@ class SineModelConfig:
     n_epochs: int = 2000
     learning_rate: float = 0.001
     batch_size: int = 32
+    device: torch.device = field(default_factory=get_default_device)
 
     # Display names for MLflow UI (private field, not logged)
     _display_names: Dict[str, str] = field(default_factory=dict)
@@ -58,6 +61,7 @@ class SineModelConfig:
                 'n_train_samples': 'Training Samples',
                 'n_test_samples': 'Test Samples',
                 'activation': 'Activation Function',
+                'device': 'Device',
             }
 
     def log_to_context(self, context: Any) -> None:
@@ -89,4 +93,5 @@ class SineModelConfig:
             'n_epochs': self.n_epochs,
             'learning_rate': self.learning_rate,
             'batch_size': self.batch_size,
+            'device': str(self.device),
         }
