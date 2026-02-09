@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-PyTorch demo repository for building models on toy problems. Currently implements a 3-layer MLP for sine wave fitting.
+PyTorch demo repository for building supervised learning models on toy problems. Includes examples for both regression (sine wave fitting) and classification (MNIST digit recognition).
 
 **Architecture:** Clean layered design with generic workflow/metrics modules and specific application implementations.
 
@@ -48,7 +48,7 @@ runner.run(RuntimeMode.FULL)
 ```python
 # Workflow
 from model_tarka.workflow import (
-    ExperimentContext, RuntimeMode, FittingWorkflowRunner,
+    ExperimentContext, RuntimeMode, SupervisedWorkflowRunner,
     checkpoint_model, load_model_from_checkpoint
 )
 

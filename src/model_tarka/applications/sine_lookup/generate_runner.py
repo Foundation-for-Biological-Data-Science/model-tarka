@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 
 """
-Configure FittingWorkflowRunner for sine wave fitting application.
+Configure SupervisedWorkflowRunner for sine wave fitting application.
 
 This module provides all creation functions and setup logic needed to
 run the sine fitting workflow. Can be used directly from IPython or
@@ -19,7 +19,7 @@ Example:
 """
 
 import torch
-from model_tarka.workflow import RegressionWorkflowRunner
+from model_tarka.workflow import SupervisedWorkflowRunner
 
 # Import sine application components
 from . import data as sdat
@@ -90,7 +90,7 @@ def get_checkpoint_name(run_id):
 
 def setup_sine_workflow(config, enable_mlflow=True):
     """
-    Configure and return a FittingWorkflowRunner for sine wave fitting.
+    Configure and return a SupervisedWorkflowRunner for sine wave fitting.
 
     This function creates a runner with all necessary creation functions
     configured. The runner can then be used to execute training and testing
@@ -101,14 +101,14 @@ def setup_sine_workflow(config, enable_mlflow=True):
         enable_mlflow: If True, enable MLflow logging
 
     Returns:
-        Configured FittingWorkflowRunner ready to run
+        Configured SupervisedWorkflowRunner ready to run
 
     Example:
         >>> config = SineModelConfig(n_epochs=10, learning_rate=0.01)
         >>> runner = setup_sine_workflow(config, enable_mlflow=True)
         >>> runner.run(RuntimeMode.FULL)
     """
-    runner = RegressionWorkflowRunner("sine_fitting", config, enable_mlflow)
+    runner = SupervisedWorkflowRunner("sine_fitting", config, enable_mlflow)
 
     # Configure all creation functions
     runner.set_model_creator(create_model)
