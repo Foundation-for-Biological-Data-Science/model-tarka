@@ -61,18 +61,66 @@ class ExperimentContext:
         # Detect IPython environment
         self._is_ipython = hasattr(sys, 'ps1') or 'IPython' in sys.modules
 
+        # Clean up any stale MLflow state from previous runs (important for IPython)
+        self._cleanup_mlflow_state()
+
         # Configure matplotlib backend before any pyplot imports
-        if auto_configure_backend and enable_mlflow:
-            matplotlib.use('Agg')  # Non-interactive backend
+        if auto_configure_backend:
+            self._configure_matplotlib_backend(enable_mlflow)
 
         # Initialize MLflow if enabled
         if self._enable_mlflow:
-            # End any existing run (useful for IPython re-runs)
-            if mlflow.active_run():
-                mlflow.end_run()
-
             mlflow.set_tracking_uri(self._tracking_uri)
             mlflow.set_experiment(self._experiment_name)
+
+    def _is_ipython_session(self) -> bool:
+        """Check if running in IPython environment."""
+        return self._is_ipython
+
+    def _cleanup_mlflow_state(self) -> None:
+        """Clean up global MLflow state from previous runs.
+
+        In IPython sessions, MLflow module state persists across %run invocations.
+        This ensures we start with a clean slate even when enable_mlflow=False.
+        """
+        # End any active runs from previous script invocations
+        try:
+            while mlflow.active_run():
+                mlflow.end_run()
+        except Exception:
+            # If MLflow has issues, don't crash - just continue
+            pass
+
+    def _configure_matplotlib_backend(self, enable_mlflow: bool) -> None:
+        """Configure matplotlib backend with IPython-aware cleanup.
+
+        In IPython sessions, matplotlib backend cannot be changed after first
+        initialization. We clear the figure cache and avoid redundant backend
+        switching to minimize issues with successive %run invocations.
+        """
+        import matplotlib.pyplot as plt
+
+        # Close all existing figures to prevent memory accumulation
+        plt.close('all')
+
+        # Determine desired backend
+        desired_backend = 'Agg' if enable_mlflow else None
+
+        if desired_backend:
+            current_backend = matplotlib.get_backend()
+
+            # Only call use() if backend isn't already set correctly
+            # This avoids warnings in IPython when backend is already initialized
+            if current_backend.lower() != desired_backend.lower():
+                # Try to switch, but this may not work in IPython after first run
+                try:
+                    matplotlib.use(desired_backend)
+                except Exception:
+                    # Backend already set, can't change it
+                    # In IPython, this is expected on successive runs
+                    if self._is_ipython_session():
+                        # Log debug info but don't error - it's expected
+                        pass
 
     @property
     def is_ipython(self) -> bool:
@@ -91,6 +139,48 @@ class ExperimentContext:
         """
         if self._enable_mlflow:
             mlflow.start_run(run_name=run_name)
+            self._run_active = True
+        return self
+
+    def start_nested_run(
+        self,
+        parent_run_id: str,
+        run_name: Optional[str] = None
+    ) -> 'ExperimentContext':
+        """
+        Start a nested MLflow run as a child of an existing run.
+
+        Args:
+            parent_run_id: Run ID of the parent run
+            run_name: Optional name for the nested run
+
+        Returns:
+            Self for method chaining
+
+        Example:
+            >>> context = ExperimentContext("experiment", enable_mlflow=True)
+            >>> context.start_nested_run(
+            ...     parent_run_id="abc123",
+            ...     run_name="test_abc123"
+            ... )
+            >>> context.log_metric("test_loss", 0.05)
+            >>> context.end_run()
+        """
+        if self._enable_mlflow:
+            from mlflow.tracking import MlflowClient
+
+            # Get parent run's experiment to ensure child is in same experiment
+            client = MlflowClient()
+            parent_run = client.get_run(parent_run_id)
+            experiment_id = parent_run.info.experiment_id
+
+            # Start nested run with explicit parent relationship
+            mlflow.start_run(
+                run_name=run_name,
+                experiment_id=experiment_id,
+                nested=True,
+                tags={"mlflow.parentRunId": parent_run_id}
+            )
             self._run_active = True
         return self
 

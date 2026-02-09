@@ -135,6 +135,18 @@ context.log_metric("loss", loss_value, step=epoch)  # No-op if disabled
 
 **Benefit:** Eliminates 6 conditional checks from driver script.
 
+**Extension: Nested Runs** - Added `start_nested_run()` method for TEST_ONLY mode:
+
+```python
+# Creates child run under parent training run
+context.start_nested_run(
+    parent_run_id=parent_run_id,
+    run_name=f"test_{parent_run_id[:8]}"
+)
+```
+
+**Benefit:** Preserves parent-child relationship in MLflow UI when testing separately from training.
+
 ### 2. Reflection-Based Config Logging
 
 Config dataclass uses reflection to automatically log all fields:
@@ -172,6 +184,32 @@ if mode == RuntimeMode.TEST_ONLY and not args.run_id:
 - Applications module is the interface for domain logic
 - Workflow provides generic helpers, not domain knowledge
 - Follows "applications-first" design principle
+
+### 5. Strategic Checkpointing for Model-Metric Linking
+
+Model checkpointing timing differs by runtime mode to ensure proper MLflow metric linkage:
+
+**TRAIN_ONLY mode**: Checkpoint after training
+```python
+# Training completes
+if mode == RuntimeMode.TRAIN_ONLY:
+    checkpoint_model(context, model, checkpoint_name)  # Checkpoint now
+    sys.exit(0)
+```
+
+**FULL mode**: Checkpoint after testing
+```python
+# Training completes
+# Testing completes, all metrics logged
+if mode == RuntimeMode.FULL:
+    checkpoint_model(context, model, checkpoint_name)  # Checkpoint after all metrics
+```
+
+**Rationale:**
+- MLflow automatically links models to metrics based on logging order
+- In FULL mode: training metrics → testing metrics → model = all metrics linked
+- In TRAIN_ONLY mode: training metrics → model = only training metrics linked (correct, no test yet)
+- Ensures both train_* and test_* metrics appear in Models column in MLflow UI
 
 ## Testing Verification
 

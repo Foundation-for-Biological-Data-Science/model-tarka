@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Foundation for Biological Data Science <asif@biologicaldatascience.org>
+# SPDX-License-Identifier: MIT
 """
 Workflow utilities for experiment tracking and execution modes.
 
@@ -27,6 +29,7 @@ Example:
 from .context import ExperimentContext
 from .modes import RuntimeMode, checkpoint_model, load_model_from_checkpoint
 from .config import ExperimentConfig, log_dataclass_to_context
+from .runner import RegressionWorkflowRunner
 
 __all__ = [
     'ExperimentContext',
@@ -35,4 +38,5 @@ __all__ = [
     'load_model_from_checkpoint',
     'ExperimentConfig',
     'log_dataclass_to_context',
+    'RegressionWorkflowRunner',
 ]
