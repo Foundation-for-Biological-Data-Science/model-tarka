@@ -2,13 +2,10 @@
 # SPDX-License-Identifier: MIT
 
 import torch
-import torch.nn as nn
-import torch.nn.functional as F
 import numpy as np
-import pandas as pd
 
 # create a dataset of sine values
-class sindata(torch.utils.data.Dataset):
+class SineData(torch.utils.data.Dataset):
 
     def __init__(self, n):
         self.n = n
@@ -27,20 +24,3 @@ class sindata(torch.utils.data.Dataset):
         return (torch.tensor([self.xpoints[idx]], dtype=torch.float32),
                     torch.tensor([self.ypoints[idx]], dtype=torch.float32))
     
-
-class sinmodel(nn.Module):
-
-    def __init__(self, hidden_n):
-        super().__init__()
-        self.l1 = nn.Linear(1, hidden_n)
-        self.l2 = nn.Linear(hidden_n, 1)
-
-    def forward(self, x):
-        x = self.l1(x)
-        x = F.relu(x)
-        x = self.l2(x)
-        return x
-
-
-sinLoss = torch.nn.MSELoss
-#sinLoss = torch.nn.CrossEntropyLoss

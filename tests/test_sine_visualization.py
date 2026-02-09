@@ -5,7 +5,7 @@
 import numpy as np
 import matplotlib.pyplot as plt
 from matplotlib.figure import Figure
-from model_tarka.applications.sine_visualization import (
+from model_tarka.applications.sine_lookup.visualization import (
     create_sine_prediction_plot,
     plot_predictions_vs_truth,
     plot_residuals,

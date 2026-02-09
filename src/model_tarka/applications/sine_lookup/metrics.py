@@ -5,7 +5,6 @@ from typing import List, Dict
 import numpy as np
 from model_tarka.metric_helpers.accumulation import TrainingMetricsTracker, TestingMetricsTracker
 from model_tarka.metric_helpers.regression_metrics import RegressionMetricsDefinition 
-import model_tarka.metric_helpers.regression_metrics as regm
 
 class SineRegressionMetrics(RegressionMetricsDefinition):
     """Regression metrics with sine-specific sampling (includes x values)."""
