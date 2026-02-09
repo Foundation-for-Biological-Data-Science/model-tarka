@@ -1,13 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Foundation for Biological Data Science <asif@biologicaldatascience.org>
 # SPDX-License-Identifier: MIT
 
-"""
-FittingWorkflowRunner: Encapsulates the generic training/testing workflow for regression problems.
-
-This class eliminates duplication by extracting the workflow execution logic from
-application scripts, leaving only application-specific configuration in each script.
-"""
-
 import sys
 from typing import Any, Callable, Optional
 from pathlib import Path
@@ -16,9 +9,9 @@ from .context import ExperimentContext
 from .modes import RuntimeMode, checkpoint_model, load_model_from_checkpoint
 
 
-class RegressionWorkflowRunner:
+class SupervisedWorkflowRunner:
     """
-    Orchestrates training and testing workflows for regression/fitting problems.
+    Orchestrates training and testing workflows for regression/classification/fitting problems.
 
     This runner accepts creation functions for all workflow components (model, data,
     loss, optimizer, etc.) and executes the standard train/test workflow when run()
@@ -31,11 +24,11 @@ class RegressionWorkflowRunner:
     - Handles MLflow integration and checkpoint management
 
     Example:
-        >>> from model_tarka.workflow import RegressionWorkflowRunner, RuntimeMode
+        >>> from model_tarka.workflow import SupervisedWorkflowRunner, RuntimeMode
         >>> from model_tarka.applications.sine_lookup.config import SineModelConfig
         >>>
         >>> config = SineModelConfig()
-        >>> runner = RegressionWorkflowRunner("sine_fitting", config, enable_mlflow=True)
+        >>> runner = SupervisedWorkflowRunner("sine_fitting", config, enable_mlflow=True)
         >>>
         >>> # Configure creation functions
         >>> runner.set_model_creator(create_model)
@@ -84,7 +77,7 @@ class RegressionWorkflowRunner:
 
     # Setters for creation functions (return self for method chaining)
 
-    def set_model_creator(self, fn: Callable[[Any], Any]) -> 'RegressionWorkflowRunner':
+    def set_model_creator(self, fn: Callable[[Any], Any]) -> 'SupervisedWorkflowRunner':
         """
         Set function that creates the model.
 
@@ -97,7 +90,7 @@ class RegressionWorkflowRunner:
         self._create_model = fn
         return self
 
-    def set_train_data_creator(self, fn: Callable[[Any], Any]) -> 'RegressionWorkflowRunner':
+    def set_train_data_creator(self, fn: Callable[[Any], Any]) -> 'SupervisedWorkflowRunner':
         """
         Set function that creates training dataset.
 
@@ -110,7 +103,7 @@ class RegressionWorkflowRunner:
         self._create_train_data = fn
         return self
 
-    def set_test_data_creator(self, fn: Callable[[Any], Any]) -> 'RegressionWorkflowRunner':
+    def set_test_data_creator(self, fn: Callable[[Any], Any]) -> 'SupervisedWorkflowRunner':
         """
         Set function that creates test dataset.
 
@@ -123,7 +116,7 @@ class RegressionWorkflowRunner:
         self._create_test_data = fn
         return self
 
-    def set_loss_fn_creator(self, fn: Callable[[], Any]) -> 'RegressionWorkflowRunner':
+    def set_loss_fn_creator(self, fn: Callable[[], Any]) -> 'SupervisedWorkflowRunner':
         """
         Set function that creates loss function.
 
@@ -136,7 +129,7 @@ class RegressionWorkflowRunner:
         self._create_loss_fn = fn
         return self
 
-    def set_optimizer_creator(self, fn: Callable[[Any, Any], Any]) -> 'RegressionWorkflowRunner':
+    def set_optimizer_creator(self, fn: Callable[[Any, Any], Any]) -> 'SupervisedWorkflowRunner':
         """
         Set function that creates optimizer.
 
@@ -149,7 +142,7 @@ class RegressionWorkflowRunner:
         self._create_optimizer = fn
         return self
 
-    def set_data_loader_creator(self, fn: Callable[[Any, Any, bool], Any]) -> 'RegressionWorkflowRunner':
+    def set_data_loader_creator(self, fn: Callable[[Any, Any, bool], Any]) -> 'SupervisedWorkflowRunner':
         """
         Set function that creates data loader.
 
@@ -162,7 +155,7 @@ class RegressionWorkflowRunner:
         self._create_data_loader = fn
         return self
 
-    def set_train_tracker_creator(self, fn: Callable[[], Any]) -> 'RegressionWorkflowRunner':
+    def set_train_tracker_creator(self, fn: Callable[[], Any]) -> 'SupervisedWorkflowRunner':
         """
         Set function that creates training metrics tracker.
 
@@ -175,7 +168,7 @@ class RegressionWorkflowRunner:
         self._create_train_tracker = fn
         return self
 
-    def set_test_tracker_creator(self, fn: Callable[[], Any]) -> 'RegressionWorkflowRunner':
+    def set_test_tracker_creator(self, fn: Callable[[], Any]) -> 'SupervisedWorkflowRunner':
         """
         Set function that creates testing metrics tracker.
 
@@ -188,7 +181,7 @@ class RegressionWorkflowRunner:
         self._create_test_tracker = fn
         return self
 
-    def set_visualization_creator(self, fn: Callable[[Any], Any]) -> 'RegressionWorkflowRunner':
+    def set_visualization_creator(self, fn: Callable[[Any], Any]) -> 'SupervisedWorkflowRunner':
         """
         Set function that creates visualization figure.
 
@@ -201,7 +194,7 @@ class RegressionWorkflowRunner:
         self._create_visualization = fn
         return self
 
-    def set_checkpoint_name_fn(self, fn: Callable[[Optional[str]], str]) -> 'RegressionWorkflowRunner':
+    def set_checkpoint_name_fn(self, fn: Callable[[Optional[str]], str]) -> 'SupervisedWorkflowRunner':
         """
         Set function that generates checkpoint names.
 
@@ -309,8 +302,8 @@ class RegressionWorkflowRunner:
                 optimizer.step()
 
             epoch_metrics = train_tracker.get_epoch_summary()
-            context.log_metric("train_loss", epoch_metrics['avg_loss'], step=epoch)
-            context.log_metric("train_mae", epoch_metrics['mae'], step=epoch)
+            for metric_name, metric_value in epoch_metrics.items():
+                context.log_metric(f"train_{metric_name}", metric_value, step=epoch)
             train_tracker.reset_epoch()
 
         print("\nTraining complete.")
@@ -362,13 +355,15 @@ class RegressionWorkflowRunner:
             test_data = self._create_test_data(self.config)  # type: ignore
             loss_fn = self._create_loss_fn()  # type: ignore
 
+        # Create test data loader
+        test_batches = self._create_data_loader(test_data, self.config, shuffle=False)  # type: ignore
         test_tracker = self._create_test_tracker()  # type: ignore
 
-        for x, y in test_data:
+        for x, y in test_batches:
             out = model(x) # pyright: ignore[reportOptionalCall]
             loss = loss_fn(out, y)
             test_tracker.add_batch(
-                x.numpy(), out.detach().numpy(), y.numpy(), loss.item()
+                x.numpy(), y.numpy(), out.detach().numpy(), loss.item()
             )
 
         test_metrics = test_tracker.get_test_summary()
@@ -382,7 +377,7 @@ class RegressionWorkflowRunner:
             print(f"Model checkpointed to run: {run_id}")
 
         # Visualization
-        viz_data = test_tracker.get_visualization_data()
+        viz_data = test_tracker.get_sampled_data()
         fig = self._create_visualization(viz_data)  # type: ignore
 
         if self.enable_mlflow:

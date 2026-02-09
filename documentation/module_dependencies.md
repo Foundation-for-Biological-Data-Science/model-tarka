@@ -64,7 +64,7 @@ Applications depend on generic modules (`workflow` and `metric_helpers`), but ge
 
 | Module | Purpose | Depends On | External Deps | Exports |
 |--------|---------|------------|---------------|---------|
-| **workflow/** | Generic workflow orchestration (MLflow, checkpointing, runtime modes) | None (self-contained) | mlflow, torch, matplotlib | ExperimentContext, RuntimeMode, FittingWorkflowRunner, checkpoint utilities |
+| **workflow/** | Generic workflow orchestration (MLflow, checkpointing, runtime modes) | None (self-contained) | mlflow, torch, matplotlib | ExperimentContext, RuntimeMode, SupervisedWorkflowRunner, checkpoint utilities |
 | **metric_helpers/** | Framework-agnostic metrics computation and accumulation | None (self-contained) | numpy | Currently empty (trackers imported directly) |
 | **applications/sine_lookup/** | Sine wave fitting implementation | workflow, metric_helpers | torch, numpy, matplotlib | setup_sine_workflow |
 
@@ -83,14 +83,14 @@ Applications depend on generic modules (`workflow` and `metric_helpers`), but ge
 | `context.py` | None | ExperimentContext | mlflow, torch, matplotlib, sys |
 | `config.py` | None | ExperimentConfig, log_dataclass_to_context | dataclasses, typing |
 | `modes.py` | None | RuntimeMode, checkpoint_model, load_model_from_checkpoint | mlflow, torch, enum |
-| `runner.py` | context.py, modes.py | FittingWorkflowRunner | typing, pathlib, sys |
+| `runner.py` | context.py, modes.py | SupervisedWorkflowRunner | typing, pathlib, sys |
 
 **Exports (via `__init__.py`):**
 ```python
 from .context import ExperimentContext
 from .modes import RuntimeMode, checkpoint_model, load_model_from_checkpoint
 from .config import ExperimentConfig, log_dataclass_to_context
-from .runner import FittingWorkflowRunner
+from .runner import SupervisedWorkflowRunner
 ```
 
 **Dependency Graph (within workflow/):**
@@ -222,7 +222,7 @@ When creating a new application (e.g., `applications/mnist/`), follow these depe
 
 1. **Import from generic modules**
    ```python
-   from model_tarka.workflow import FittingWorkflowRunner, RuntimeMode
+   from model_tarka.workflow import SupervisedWorkflowRunner, RuntimeMode
    from model_tarka.metric_helpers.accumulation import MetricsAccumulator
    ```
 
@@ -240,7 +240,7 @@ When creating a new application (e.g., `applications/mnist/`), follow these depe
    from model_tarka.metric_helpers.accumulation import TrainingMetricsTracker
 
    # applications/mnist/generate_runner.py
-   from model_tarka.workflow import FittingWorkflowRunner
+   from model_tarka.workflow import SupervisedWorkflowRunner
    ```
 
 ### ❌ Don't:
