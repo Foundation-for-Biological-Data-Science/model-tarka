@@ -18,7 +18,7 @@ import torch
 
 # Preferred GPU backend for auto-detection: 'cuda' for NVIDIA GPUs, 'mps' for Apple Silicon
 # Users can modify this constant to match their hardware preference
-PREFERRED_GPU_BACKEND = 'cuda'  # Change to 'mps' for Mac with Apple Silicon
+PREFERRED_GPU_BACKEND = 'mps'  # Change to 'mps' for Mac with Apple Silicon
 
 
 def get_default_device() -> torch.device:

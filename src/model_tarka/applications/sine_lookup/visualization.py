@@ -46,6 +46,11 @@ def plot_predictions_vs_truth(
     y_pred: np.ndarray
 ) -> None:
     """Plot sine predictions vs ground truth."""
+    # Flatten arrays to 1D (handle extra dimensions from batching)
+    x = x.flatten()
+    y_true = y_true.flatten()
+    y_pred = y_pred.flatten()
+
     # Sort by x for smooth curves
     sort_idx = np.argsort(x)
 
@@ -77,6 +82,10 @@ def plot_residuals(
     residuals: np.ndarray
 ) -> None:
     """Plot residuals as function of x position."""
+    # Flatten arrays to 1D (handle extra dimensions from batching)
+    x = x.flatten()
+    residuals = residuals.flatten()
+
     ax.scatter(x * np.pi, residuals, c='blue', alpha=0.5, s=20)
     ax.axhline(y=0, color='r', linestyle='--', linewidth=1)
     ax.set_xlabel('x (radians)')
